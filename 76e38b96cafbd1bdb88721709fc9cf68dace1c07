@@ -1,0 +1,23 @@
+src/agent.rs
+  c7cc4d867f968c03 1-28,30-32,34-57,61-79,88-89,101-201,207-212,214-216,218-222,226-259,261-325,327-369,372-382,384-397
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.7",
+  "base_commit_sha": "76e38b96cafbd1bdb88721709fc9cf68dace1c07",
+  "prompts": {
+    "c7cc4d867f968c03": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f99a50fd-9d4c-4fa6-9b18-65b26fb7b4d5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "mayan.sharma@1mg.com",
+      "messages": [],
+      "total_additions": 358,
+      "total_deletions": 0,
+      "accepted_lines": 358,
+      "overriden_lines": 5
+    }
+  }
+}
