@@ -121,7 +121,9 @@ fn split_word(s: &str) -> (&str, &str) {
 
 /// The action the model picks for a command.
 pub fn plan(text: &str, cleaner: &Cleaner) -> Result<Action> {
-    Ok(serde_json::from_value(cleaner.ask_json(&messages(text), &schema(), 80)?)?)
+    // Lowercase like the examples: speech-to-text capitalizes at random ("Rick Roll Me."), which reads as a name.
+    let text = text.to_lowercase();
+    Ok(serde_json::from_value(cleaner.ask_json(&messages(&text), &schema(), 80)?)?)
 }
 
 /// Carries out a command. False when it turned out to be dictation after all (no action, and not clearly said
