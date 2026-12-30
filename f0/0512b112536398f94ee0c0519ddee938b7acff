@@ -1,0 +1,14 @@
+src/agent.rs
+  h_3ac7a2feb39561 124-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f00512b112536398f94ee0c0519ddee938b7acff",
+  "prompts": {},
+  "humans": {
+    "h_3ac7a2feb39561": {
+      "author": "Mayan Sharma <mayan.sharma@1mg.com>"
+    }
+  }
+}
