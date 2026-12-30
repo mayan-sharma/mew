@@ -1,0 +1,91 @@
+README.md
+  s_2bf124c3bb0abe::t_b8ed47a957d762 60
+src/api.rs
+  s_2bf124c3bb0abe::t_05687b5f6b3a52 9-10,62,121-124,130-132,142
+assets/NOTICE.txt
+  s_2bf124c3bb0abe::t_b8ed47a957d762 5,17-24,42,62-265
+src/app.rs
+  s_2bf124c3bb0abe::t_05687b5f6b3a52 2,14,16,35-36,55,67,107-108,224,385,533-551,553-570,572-574,578-583,586-596,600-609,611,614-633,635-636,639-646
+Cargo.toml
+  s_2bf124c3bb0abe::t_05687b5f6b3a52 12,22
+src/config.rs
+  s_2bf124c3bb0abe::t_05687b5f6b3a52 108-126,168,186
+src/models.rs
+  s_2bf124c3bb0abe::t_05687b5f6b3a52 11,30,64-87,100-115,127,130-132,152,157-158,162,187
+  s_2bf124c3bb0abe::t_7275b88080dc4c 143-146
+src/main.rs
+  s_2bf124c3bb0abe::t_05687b5f6b3a52 82,84-87,102,106-108,130
+src/asr.rs
+  s_2bf124c3bb0abe::t_05687b5f6b3a52 1-2,4,13-14,21-82,92,129
+  s_2bf124c3bb0abe::t_f8b0622b2bd410 6,94-101
+  s_2bf124c3bb0abe::t_3fd208a4d03f6c 9,93,104
+ui/src/api.ts
+  s_2bf124c3bb0abe::t_05687b5f6b3a52 37-40
+ui/src/pages/settings.tsx
+  s_2bf124c3bb0abe::t_05687b5f6b3a52 10-14,60-62
+  s_2bf124c3bb0abe::t_7fcf61ee27a415 63
+Cargo.lock
+  s_2bf124c3bb0abe::t_4dc78a0e59b44f 1529,1548,2977-2980
+vendor/tinyasr/Cargo.toml
+  s_2bf124c3bb0abe::t_aeee9fab1c8f4e 1-26
+vendor/tinyasr/LICENSE
+  s_2bf124c3bb0abe::t_24f0dc66c84c3d 1-202
+vendor/tinyasr/VENDORED.md
+  s_2bf124c3bb0abe::t_1c3cd40483339a 1-5
+vendor/tinyasr/src/compat.rs
+  s_2bf124c3bb0abe::t_a89b7178b41bd9 1-155
+vendor/tinyasr/src/context.rs
+  s_2bf124c3bb0abe::t_1a3c5971ac6ac9 1-597
+vendor/tinyasr/src/fbank.rs
+  s_2bf124c3bb0abe::t_02758cf2c8da1d 1-183
+vendor/tinyasr/src/ffi.rs
+  s_2bf124c3bb0abe::t_1ac8de3ec93449 1-621
+vendor/tinyasr/src/file.rs
+  s_2bf124c3bb0abe::t_eb49aa8d5999cb 1-406
+vendor/tinyasr/src/kernels.rs
+  s_2bf124c3bb0abe::t_3691e1dd047f94 1-5920
+vendor/tinyasr/src/lib.rs
+  s_2bf124c3bb0abe::t_612e3c4df9e568 1-308
+vendor/tinyasr/src/lid/ffi.rs
+  s_2bf124c3bb0abe::t_e5ee6993a551ba 1-294
+vendor/tinyasr/src/lid/gemm.rs
+  s_2bf124c3bb0abe::t_d560f770b99565 1-234
+vendor/tinyasr/src/lid/mod.rs
+  s_2bf124c3bb0abe::t_e244976278e101 1-1189
+vendor/tinyasr/src/model.rs
+  s_2bf124c3bb0abe::t_8069f180e0d931 1-2766
+vendor/tinyasr/src/no_std_runtime.rs
+  s_2bf124c3bb0abe::t_768101feb18e83 1-64
+vendor/tinyasr/src/onnx.rs
+  s_2bf124c3bb0abe::t_a8d4661789bd0c 1-272
+vendor/tinyasr/src/par.rs
+  s_2bf124c3bb0abe::t_b3400198a176a7 1-519
+vendor/tinyasr/src/pool.rs
+  s_2bf124c3bb0abe::t_41ec2168ccfc1e 1-161
+vendor/tinyasr/src/session.rs
+  s_2bf124c3bb0abe::t_86d5d708f32ef6 1-709
+vendor/tinyasr/src/text.rs
+  s_2bf124c3bb0abe::t_fe23b846581820 1-346
+vendor/tinyasr/src/tinypar.rs
+  s_2bf124c3bb0abe::t_9ce81e517f4835 1-1101
+vendor/tinyasr/src/vad.rs
+  s_2bf124c3bb0abe::t_844330b38175be 1-151
+vendor/tinyasr/src/zapformer.rs
+  s_2bf124c3bb0abe::t_1fa0dff5026591 1-860
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9d62b42059a5a9f2d7d5a14f01cc3aa1e9a34374",
+  "prompts": {},
+  "sessions": {
+    "s_2bf124c3bb0abe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ae7701e-36f2-4a9f-aaaf-c32949d19bad",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Mayan Sharma <mayan.sharma@1mg.com>"
+    }
+  }
+}
