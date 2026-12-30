@@ -1,0 +1,21 @@
+Cargo.lock
+  s_2bf124c3bb0abe::t_1dc63af781bda3 1522
+Cargo.toml
+  s_2bf124c3bb0abe::t_519ee5426e1d27 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "256cee92793ab2253ccdd2e16581d9f8221c4273",
+  "prompts": {},
+  "sessions": {
+    "s_2bf124c3bb0abe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ae7701e-36f2-4a9f-aaaf-c32949d19bad",
+        "model": "unknown"
+      },
+      "human_author": "Mayan Sharma <mayan.sharma@1mg.com>"
+    }
+  }
+}
