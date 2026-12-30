@@ -57,7 +57,7 @@ To uninstall, quit Mew, drag it to the Trash, and delete `~/Library/Application 
 |---|---|
 | Hotkey | Windows: low-level keyboard hook. macOS: event tap. The talk key never reaches other apps (on macOS, unless it's part of a shortcut) |
 | Microphone | `cpal` (WASAPI, CoreAudio), open only while you hold the key, resampled to 16 kHz |
-| Speech to text | **Parakeet TDT 0.6B v3** (int8 ONNX) in ONNX Runtime on the CPU (~0.4 s per 12 s of speech) |
+| Speech to text | **Parakeet TDT 0.6B v3** (int8 ONNX) in ONNX Runtime on the CPU (~0.4 s per 12 s of speech), or **TinyASR** (int4, English only, a 35 MB download) if you pick it in Settings |
 | Tidy-up | **Qwen3.5 2B** (Q4_K_M) in a bundled `llama-server` (Vulkan GPU on Windows, Metal on macOS, else CPU). Starts when you press the key, unloads after 10 idle minutes, dies with Mew |
 | Typing | Clipboard + Ctrl+V (macOS: Cmd+V); your clipboard is restored and dictations stay out of clipboard history (Win+V, and clipboard managers that honor nspasteboard.org markers) |
 | Overlay | Drawn with `tiny-skia`; a layered window on Windows, a non-activating panel on macOS. Never takes focus; hides during fullscreen apps on Windows |

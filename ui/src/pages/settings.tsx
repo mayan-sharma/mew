@@ -7,6 +7,11 @@ import { device, mac } from "../platform";
 
 const startAtLogin = mac ? "Open at login" : "Start with Windows";
 
+const speechNotes: Record<string, string> = {
+  Parakeet: "More accurate, and understands 25 European languages. Uses more memory.",
+  TinyAsr: "English only. Smaller and faster, but gets more words wrong, especially names.",
+};
+
 export function SettingsPage() {
   const [s, setS] = useState<Settings | null>(null);
   const [confirm, setConfirm] = useState<"transcripts" | "stats" | null>(null);
@@ -51,6 +56,10 @@ export function SettingsPage() {
             <option value="">{mac ? "System default" : "Windows default"}</option>
             {s.microphones.map((m) => <option value={m}>{m}</option>)}
           </select>
+        </Row>
+        <Row title="Speech model"
+          description={s.speechStatus ? <span role="status">{s.speechStatus}</span> : speechNotes[s.speech]}>
+          <Segmented label="Speech model" value={s.speech} options={s.speechOptions} onChange={(v) => set("speech", v)} />
         </Row>
         <Row title="Tidy up with AI"
           description="Removes ums, applies “no wait, I mean…” corrections and fixes punctuation. Off types exactly what was heard.">

@@ -79,9 +79,12 @@ fn cli(args: &[String]) -> Result<()> {
             history::seed_demo()
         }
         ["--download"] => {
-            for model in [&models::SPEECH, &models::CLEANUP] {
+            for model in [config::Settings::load().speech.files(), &models::CLEANUP] {
                 let total = model.total_size();
-                model.download(&|done| eprint!("\r{}: {:.0}%   ", model.dir, done as f64 / total as f64 * 100.0))?;
+                model.download(&|done| {
+                    eprint!("\r{}: {:.0}%   ", model.dir, done as f64 / total as f64 * 100.0);
+                    Ok(())
+                })?;
                 eprintln!("\r{}: ready      ", model.dir);
             }
             Ok(())
@@ -96,12 +99,13 @@ fn cli(args: &[String]) -> Result<()> {
     }
 }
 
-/// Speech-to-text and cleanup on a WAV file with the downloaded models; nothing is typed.
+/// Speech-to-text (with the model chosen in Settings) and cleanup on a WAV file; nothing is typed.
 fn selftest(wav: &Path) -> Result<()> {
     let audio = read_wav(wav)?;
     let t = Instant::now();
-    let mut asr = asr::Parakeet::load(&models::SPEECH.path()).context("speech model (run Mew once to download it)")?;
-    println!("speech model loaded in {:?}", t.elapsed());
+    let speech = config::Settings::load().speech;
+    let mut asr = asr::Speech::load(speech).context("speech model (run Mew once to download it)")?;
+    println!("{} loaded in {:?}", speech.label(), t.elapsed());
     let cleaner = llm::Cleaner::new(models::CLEANUP.path().join(models::CLEANUP.files[0].name));
     let t = Instant::now();
     cleaner.warm();
@@ -123,7 +127,7 @@ fn selftest(wav: &Path) -> Result<()> {
 /// What a voice command would do, from text or a WAV file; nothing is carried out.
 fn command(said: &str) -> Result<()> {
     let heard = if said.ends_with(".wav") {
-        let mut asr = asr::Parakeet::load(&models::SPEECH.path()).context("speech model")?;
+        let mut asr = asr::Speech::load(config::Settings::load().speech).context("speech model")?;
         asr.transcribe(&read_wav(Path::new(said))?)?
     } else {
         said.to_string()

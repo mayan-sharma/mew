@@ -1,5 +1,5 @@
 //! Wires everything together. Threads: main (tray + message loop), controller (hotkey state machine),
-//! worker (speech-to-text, cleanup, paste or a voice command), models (first-run downloads), plus audio/hotkey/overlay.
+//! worker (speech-to-text, cleanup, paste or a voice command), models (downloads, switching speech model), plus audio/hotkey/overlay.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -11,9 +11,9 @@ use serde_json::{Value, json};
 use tray_icon::menu::MenuEvent;
 use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
 
-use crate::asr::Parakeet;
+use crate::asr::Speech;
 use crate::audio::{Recorder, SAMPLE_RATE};
-use crate::config::{self, Hotkey, KeepHistory, Settings};
+use crate::config::{self, Hotkey, KeepHistory, Settings, SpeechModel};
 use crate::learn::{self, Fix};
 use crate::llm::Cleaner;
 use crate::models::{self, Model};
@@ -32,6 +32,8 @@ const UNSAVED_TTL: Duration = Duration::from_secs(600);
 /// True while the mic is open; the worker won't cover the listening cat with old results.
 static RECORDING: AtomicBool = AtomicBool::new(false);
 static CLEANUP_ON: AtomicBool = AtomicBool::new(true);
+/// What the Mew window says while the chosen speech model isn't in use yet; empty once it is.
+pub static SPEECH_STATUS: Mutex<String> = Mutex::new(String::new());
 
 pub enum AppEvent {
     KeyDown,
@@ -50,6 +52,7 @@ pub enum AppEvent {
 pub enum Command {
     SetHotkey(Hotkey),
     SetMicrophone(Option<String>),
+    SetSpeech(SpeechModel),
     SetCleanup(bool),
     SetAutostart(bool),
     SetHistory(KeepHistory),
@@ -61,7 +64,7 @@ pub enum Command {
 }
 
 enum Job {
-    Load(Box<Parakeet>),
+    Load(Speech),
     Transcribe(Vec<f32>, Instant),
     Retype,
 }
@@ -82,7 +85,6 @@ pub fn run() -> Result<()> {
     if let Err(e) = history::init().and_then(|()| history::prune(loaded.history)) {
         log::error!("history unavailable: {e:#}");
     }
-    let hotkey_label = loaded.hotkey;
     let settings = Arc::new(Mutex::new(loaded));
 
     let recorder = Arc::new(Recorder::new());
@@ -102,7 +104,8 @@ pub fn run() -> Result<()> {
     });
     spawn("models", {
         let (events, jobs, overlay) = (events.clone(), jobs.clone(), overlay.clone());
-        move || load_models(events, jobs, overlay, hotkey_label, first_run)
+        let (settings, pushes) = (settings.clone(), pushes.clone());
+        move || speech_models(events, jobs, overlay, settings, pushes, first_run)
     });
     hotkey::start(events.clone());
     spawn("controller", {
@@ -218,6 +221,7 @@ pub fn apply(command: Command, settings: &Mutex<Settings>, overlay: &Overlay, qu
             say(&format!("I'll listen with {}.", name.as_deref().unwrap_or(default)));
             s.microphone = name;
         }
+        Command::SetSpeech(model) => s.speech = model, // the models thread notices
         Command::SetCleanup(on) => {
             s.cleanup = on;
             CLEANUP_ON.store(on, Ordering::Relaxed);
@@ -378,7 +382,7 @@ fn worker(
     settings: Arc<Mutex<Settings>>,
     pushes: Sender<Value>,
 ) {
-    let mut asr: Option<Box<Parakeet>> = None;
+    let mut asr: Option<Speech> = None;
     let mut last_paste: Option<(isize, Instant, String)> = None; // (window, when, text)
     let mut unsaved: Option<(String, Instant)> = None; // the last dictation, if history doesn't hold it
     for job in jobs {
@@ -526,57 +530,120 @@ fn remember(fixes: &[Fix], overlay: &Overlay, pushes: &Sender<Value>) {
     system::wake();
 }
 
-fn load_models(events: Sender<AppEvent>, jobs: Sender<Job>, overlay: Overlay, hotkey: Hotkey, first_run: bool) {
-    let welcome = if first_run { "Hi, I'm Mew! " } else { "" };
-    download(&models::SPEECH, &overlay, &format!("{welcome}Getting my ears ready…"), true);
+/// Gets the chosen speech model ready, now and whenever the choice changes. The model in use keeps working until the
+/// new one is loaded. After the first one, the tidy-up model downloads in the background.
+fn speech_models(
+    events: Sender<AppEvent>,
+    jobs: Sender<Job>,
+    overlay: Overlay,
+    settings: Arc<Mutex<Settings>>,
+    pushes: Sender<Value>,
+    first_run: bool,
+) {
+    let status = |text: String| {
+        let mut current = SPEECH_STATUS.lock().unwrap();
+        if *current != text {
+            *current = text;
+            let _ = pushes.send(json!({ "type": "settings" }));
+            system::wake(); // the window's thread
+        }
+    };
+    let mut in_use = None;
     loop {
-        match Parakeet::load(&models::SPEECH.path()) {
+        let choice = settings.lock().unwrap().speech;
+        if in_use == Some(choice) {
+            status(String::new());
+            std::thread::sleep(Duration::from_millis(500));
+            continue;
+        }
+        let wanted = || settings.lock().unwrap().speech == choice;
+        let first = in_use.is_none();
+        let label = match (first, first_run) {
+            (true, true) => "Hi, I'm Mew! Getting my ears ready…".to_string(),
+            (true, false) => "Getting my ears ready…".to_string(),
+            (false, _) => format!("Downloading {}…", choice.label()),
+        };
+        if !download(choice.files(), &overlay, &label, first, &wanted, &status) {
+            continue; // changed their mind
+        }
+        status(format!("Loading {}…", choice.label()));
+        match Speech::load(choice) {
             Ok(model) => {
-                let _ = jobs.send(Job::Load(Box::new(model)));
-                let _ = events.send(AppEvent::SpeechReady);
-                break;
+                log::info!("speech model: {}", choice.label());
+                let _ = jobs.send(Job::Load(model));
+                in_use = Some(choice);
             }
             Err(e) => {
                 log::error!("loading speech model failed: {e:#}");
-                overlay.huh("My ears aren't working. I'll try again in a minute.");
-                std::thread::sleep(Duration::from_secs(60));
+                status(format!("{} didn't load. Trying again in a minute.", choice.label()));
+                if first {
+                    overlay.huh("My ears aren't working. I'll try again in a minute.");
+                }
+                wait_a_minute(&wanted);
+                continue;
             }
         }
+        if first {
+            let _ = events.send(AppEvent::SpeechReady);
+            overlay.idle();
+            if first_run {
+                overlay.say(&format!("All set! Hold {} anywhere and talk to me.", talk_key()));
+            }
+            let overlay = overlay.clone();
+            spawn("tidy-up model", move || {
+                download(&models::CLEANUP, &overlay, "Learning to tidy up text…", false, &|| true, &|_| {});
+            });
+        }
     }
-    overlay.idle();
-    if first_run {
-        overlay.say(&format!("All set! Hold {} anywhere and talk to me.", hotkey.label()));
-    }
-    download(&models::CLEANUP, &overlay, "Learning to tidy up text…", false);
 }
 
-/// Downloads until it succeeds. `loud` shows progress in a bubble; otherwise only on hover.
-fn download(model: &Model, overlay: &Overlay, label: &str, loud: bool) {
+/// Downloads until it succeeds, or until it's no longer `wanted` (then false). `loud` shows progress in a bubble;
+/// otherwise only on hover. `status` gets the same text, for the Mew window.
+fn download(
+    model: &Model,
+    overlay: &Overlay,
+    label: &str,
+    loud: bool,
+    wanted: &dyn Fn() -> bool,
+    status: &dyn Fn(String),
+) -> bool {
     if model.is_ready() {
-        return;
+        return true;
     }
     let total = model.total_size() as f32;
-    loop {
-        let report = |done: u64| {
-            let fraction = done as f32 / total;
-            let text = format!("{label} {:.0}%", fraction * 100.0);
-            if loud {
-                overlay.progress(&text, fraction);
-            }
-            overlay.set_hover_tip(&text);
-        };
-        match model.download(&report) {
-            Ok(()) => break,
-            Err(e) => {
-                log::error!("download failed: {e:#}");
-                if loud {
-                    overlay.progress("I can't reach the internet to get ready. Retrying in a minute…", 0.0);
-                }
-                std::thread::sleep(Duration::from_secs(60));
-            }
+    let report = |done: u64| {
+        anyhow::ensure!(wanted(), "no longer wanted");
+        let fraction = done as f32 / total;
+        let text = format!("{label} {:.0}%", fraction * 100.0);
+        if loud {
+            overlay.progress(&text, fraction);
         }
+        overlay.set_hover_tip(&text);
+        status(text);
+        Ok(())
+    };
+    let mut result = report(0).and_then(|()| model.download(&report));
+    while let Err(e) = &result {
+        if !wanted() {
+            break;
+        }
+        log::error!("download failed: {e:#}");
+        status("Can't reach the internet. Retrying in a minute.".into());
+        if loud {
+            overlay.progress("I can't reach the internet to get ready. Retrying in a minute…", 0.0);
+        }
+        wait_a_minute(wanted);
+        result = model.download(&report);
     }
     overlay.set_hover_tip(&talk_tip());
+    result.is_ok()
+}
+
+fn wait_a_minute(wanted: &dyn Fn() -> bool) {
+    let start = Instant::now();
+    while wanted() && start.elapsed() < Duration::from_secs(60) {
+        std::thread::sleep(Duration::from_millis(500));
+    }
 }
 
 fn talk_key() -> &'static str {

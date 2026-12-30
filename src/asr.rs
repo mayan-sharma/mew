@@ -1,16 +1,84 @@
-//! Parakeet TDT 0.6B v3 (int8 ONNX) on the CPU. Port of onnx-asr's NeMo TDT greedy decoding.
+//! Speech to text on the CPU, with the model chosen in Settings: Parakeet TDT 0.6B v3 (int8 ONNX; a port of onnx-asr's
+//! NeMo TDT greedy decoding) or TinyASR (int4, its own runtime).
 
+use std::io::Read;
 use std::path::Path;
+use std::sync::OnceLock;
 
 use anyhow::{Context, Result, anyhow};
+use ort::environment::Environment;
 use ort::session::Session;
 use ort::value::Tensor;
+
+use crate::config::SpeechModel;
 
 /// NeMo 128-bin log-mel feature extractor from onnx-asr (MIT, (c) 2025 Ilya Stupakov).
 const PREPROCESSOR: &[u8] = include_bytes!("../assets/nemo128.onnx");
 const MAX_TOKENS_PER_STEP: usize = 10;
 const STATE_LAYERS: usize = 2;
 const STATE_SIZE: usize = 640;
+
+/// A loaded speech model.
+pub enum Speech {
+    Parakeet(Box<Parakeet>),
+    TinyAsr(Box<TinyAsr>),
+}
+
+impl Speech {
+    /// Loads a downloaded model.
+    pub fn load(model: SpeechModel) -> Result<Self> {
+        let dir = model.files().path();
+        Ok(match model {
+            SpeechModel::Parakeet => Speech::Parakeet(Box::new(Parakeet::load(&dir)?)),
+            SpeechModel::TinyAsr => Speech::TinyAsr(Box::new(TinyAsr::load(&dir)?)),
+        })
+    }
+
+    /// 16 kHz mono samples in, text out.
+    pub fn transcribe(&mut self, audio: &[f32]) -> Result<String> {
+        if audio.len() < 1600 {
+            return Ok(String::new());
+        }
+        match self {
+            Speech::Parakeet(model) => model.transcribe(audio),
+            Speech::TinyAsr(model) => model.transcribe(audio),
+        }
+    }
+}
+
+pub struct TinyAsr {
+    models: tinyasr::Models,
+}
+
+impl TinyAsr {
+    fn load(dir: &Path) -> Result<Self> {
+        let unzip = |name: &str| -> Result<Vec<u8>> {
+            let mut bytes = Vec::new();
+            flate2::read::GzDecoder::new(std::fs::File::open(dir.join(name))?).read_to_end(&mut bytes)?;
+            Ok(bytes)
+        };
+        let (asr, vad) = (unzip("en-ru-uk.tzf.gz")?, unzip("silero_vad.onnx.gz")?);
+        let mut models = tinyasr::Models::load(tinyasr::Files { asr: &asr, vad: &vad }).map_err(|e| anyhow!(e))?;
+        // Its steps wait for the slowest thread, so only as many as there are fast cores on most machines.
+        models.set_threads(std::thread::available_parallelism().map_or(4, |n| n.get()).min(4));
+        Ok(Self { models })
+    }
+
+    fn transcribe(&self, audio: &[f32]) -> Result<String> {
+        let mut pass =
+            tinyasr::Transcription::new(&self.models, "en", tinyasr::DEFAULT_BEAM).map_err(|e| anyhow!(e))?;
+        pass.push(audio);
+        pass.finish();
+        let mut text = String::new();
+        for word in pass.flatten() {
+            if !text.is_empty() && !word.join {
+                text.push(' ');
+            }
+            text.push_str(&word.text);
+        }
+        Ok(text)
+    }
+}
 
 pub struct Parakeet {
     pre: Session,
@@ -21,11 +89,19 @@ pub struct Parakeet {
 }
 
 impl Parakeet {
-    pub fn load(dir: &Path) -> Result<Self> {
-        let env = ort::init().with_name("mew").build()?;
+    fn load(dir: &Path) -> Result<Self> {
+        // One per process, kept for when Parakeet is loaded again after a switch.
+        static ENV: OnceLock<Environment> = OnceLock::new();
+        let env = match ENV.get() {
+            Some(env) => env,
+            None => {
+                let env = ort::init().with_name("mew").build()?;
+                ENV.get_or_init(|| env)
+            }
+        };
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(8);
         let session = |model: Option<&Path>| -> Result<Session> {
-            let mut builder = Session::builder(&env)?.with_intra_threads(threads).map_err(|e| anyhow!("{e}"))?;
+            let mut builder = Session::builder(env)?.with_intra_threads(threads).map_err(|e| anyhow!("{e}"))?;
             Ok(match model {
                 Some(path) => builder.commit_from_file(path)?,
                 None => builder.commit_from_memory(PREPROCESSOR)?,
@@ -50,11 +126,7 @@ impl Parakeet {
         Ok(asr)
     }
 
-    /// 16 kHz mono samples in, text out.
-    pub fn transcribe(&mut self, audio: &[f32]) -> Result<String> {
-        if audio.len() < 1600 {
-            return Ok(String::new());
-        }
+    fn transcribe(&mut self, audio: &[f32]) -> Result<String> {
         let n = audio.len();
         let out = self.pre.run(ort::inputs![
             "waveforms" => Tensor::from_array(([1usize, n], audio.to_vec()))?,

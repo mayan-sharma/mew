@@ -9,6 +9,7 @@ license = "MIT"
 ab_glyph = "0.2.32"
 anyhow = "1.0.104"
 cpal = "0.18.2"
+flate2 = "1.1.10"
 getrandom = "0.4.3"
 log = { version = "0.4.34", features = ["std"] }
 ort = "2.0.0-rc.14"
@@ -18,6 +19,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 sha2 = "0.11.1"
 tiny-skia = "0.12.0"
+tinyasr = { path = "vendor/tinyasr" }
 tray-icon = "0.26.1"
 ureq = { version = "3.4.2", features = ["json"] }
 velopack = "1.2.161"

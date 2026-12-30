@@ -105,6 +105,25 @@ impl Hotkey {
     }
 }
 
+/// The model that turns speech into text.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum SpeechModel {
+    #[default]
+    Parakeet,
+    TinyAsr,
+}
+
+impl SpeechModel {
+    pub const ALL: [SpeechModel; 2] = [SpeechModel::Parakeet, SpeechModel::TinyAsr];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            SpeechModel::Parakeet => "Parakeet",
+            SpeechModel::TinyAsr => "TinyASR",
+        }
+    }
+}
+
 /// How long dictated text stays in history. Stats (word counts, timings) are always kept.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum KeepHistory {
@@ -146,6 +165,7 @@ pub struct Settings {
     pub hotkey: Hotkey,
     /// Microphone name; `None` follows the system default.
     pub microphone: Option<String>,
+    pub speech: SpeechModel,
     /// Clean up transcripts with the local LLM.
     pub cleanup: bool,
     /// How long to keep transcript text.
@@ -163,6 +183,7 @@ impl Default for Settings {
         Self {
             hotkey: Hotkey::default(),
             microphone: None,
+            speech: SpeechModel::default(),
             cleanup: true,
             history: KeepHistory::Month,
             learn: true,

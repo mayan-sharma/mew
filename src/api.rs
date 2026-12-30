@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 
-use crate::app::{Command, apply};
-use crate::config::{self, Hotkey, KeepHistory, Settings};
+use crate::app::{self, Command, apply};
+use crate::config::{self, Hotkey, KeepHistory, Settings, SpeechModel};
 use crate::overlay::Overlay;
 use crate::tray::Tray;
 use crate::{history, models, paste, system, update};
@@ -59,6 +59,7 @@ pub fn handle(method: &str, params: &Value, ctx: &mut Ctx) -> Result<Value> {
             let command = match params["key"].as_str().unwrap_or_default() {
                 "hotkey" => Command::SetHotkey(parse(value)?),
                 "microphone" => Command::SetMicrophone(value.as_str().map(String::from)),
+                "speech" => Command::SetSpeech(parse(value)?),
                 "cleanup" => Command::SetCleanup(value.as_bool().context("bool")?),
                 "autostart" => Command::SetAutostart(value.as_bool().context("bool")?),
                 "history" => Command::SetHistory(parse(value)?),
@@ -117,11 +118,18 @@ fn parse<T: serde::de::DeserializeOwned>(value: &Value) -> Result<T> {
 
 fn settings_json(ctx: &Ctx) -> Value {
     let s = ctx.settings.lock().unwrap().clone();
+    let speech_name = match s.speech {
+        SpeechModel::Parakeet => "Parakeet TDT 0.6B v3",
+        SpeechModel::TinyAsr => "TinyASR (English)",
+    };
     json!({
         "hotkey": s.hotkey,
         "hotkeys": Hotkey::ALL.iter().map(|h| json!({ "id": h, "label": h.label() })).collect::<Vec<_>>(),
         "microphone": s.microphone,
         "microphones": *ctx.devices.lock().unwrap(),
+        "speech": s.speech,
+        "speechOptions": SpeechModel::ALL.iter().map(|m| json!({ "id": m, "label": m.label() })).collect::<Vec<_>>(),
+        "speechStatus": *app::SPEECH_STATUS.lock().unwrap(),
         "cleanup": s.cleanup,
         "learn": s.learn,
         "autoUpdates": s.auto_updates,
@@ -131,7 +139,7 @@ fn settings_json(ctx: &Ctx) -> Value {
         "historyOptions": KeepHistory::ALL.iter().map(|k| json!({ "id": k, "label": k.label() })).collect::<Vec<_>>(),
         "version": env!("CARGO_PKG_VERSION"),
         "models": [
-            { "name": "Parakeet TDT 0.6B v3", "role": "Speech to text", "ready": models::SPEECH.is_ready() },
+            { "name": speech_name, "role": "Speech to text", "ready": s.speech.files().is_ready() },
             { "name": "Qwen3.5 2B", "role": "Tidy-up", "ready": models::CLEANUP.is_ready() },
         ],
     })

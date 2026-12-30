@@ -34,6 +34,10 @@ export type Settings = {
   hotkeys: Option[];
   microphone: string | null;
   microphones: string[];
+  speech: string;
+  speechOptions: Option[];
+  /** Progress while the chosen model isn't in use yet, else empty. */
+  speechStatus: string;
   cleanup: boolean;
   learn: boolean;
   autoUpdates: boolean;
